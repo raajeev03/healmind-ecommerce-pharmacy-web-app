@@ -1,0 +1,30 @@
+.receipt-container {
+  max-width: 600px;
+  margin: 40px auto;
+  padding: 20px;
+  border: 2px solid #dedede;
+  border-radius: 8px;
+  background-color: #fff;
+}
+
+.receipt-container h2 {
+  margin-bottom: 10px;
+}
+
+.receipt-container ul {
+  list-style: none;
+  padding: 0;
+}
+
+.receipt-container ul li {
+  margin: 8px 0;
+}
+
+.receipt-container button {
+  margin-top: 20px;
+  padding: 8px 16px;
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+}

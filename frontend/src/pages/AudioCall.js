@@ -1,0 +1,98 @@
+import React, { useEffect, useRef } from "react";
+import { useParams } from "react-router-dom";
+import io from "socket.io-client";
+import "../styles/style.css";
+
+const socket = io("http://localhost:3000");
+
+const AudioCall = () => {
+  const { appointmentId } = useParams();
+  const localAudio = useRef();
+  const remoteAudio = useRef();
+  const peerRef = useRef();
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  useEffect(() => {
+    socket.emit("joinRoom", appointmentId);
+    socket.emit("ready", appointmentId);
+
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      localAudio.current.srcObject = stream;
+
+      const peer = new RTCPeerConnection();
+      peerRef.current = peer;
+      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+
+      peer.ontrack = (e) => {
+        remoteAudio.current.srcObject = e.streams[0];
+      };
+
+      peer.onicecandidate = (e) => {
+        if (e.candidate) {
+          socket.emit("sendSignal", {
+            roomId: appointmentId,
+            signal: { candidate: e.candidate },
+          });
+        }
+      };
+
+      socket.on("receiveSignal", async ({ signal }) => {
+        if (signal.sdp) {
+          await peer.setRemoteDescription(
+            new RTCSessionDescription(signal.sdp)
+          );
+          if (signal.sdp.type === "offer") {
+            const answer = await peer.createAnswer();
+            await peer.setLocalDescription(answer);
+            socket.emit("sendSignal", {
+              roomId: appointmentId,
+              signal: { sdp: answer },
+            });
+          }
+        } else if (signal.candidate) {
+          await peer.addIceCandidate(new RTCIceCandidate(signal.candidate));
+        }
+      });
+
+      socket.on("initiateCall", async () => {
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+        socket.emit("sendSignal", {
+          roomId: appointmentId,
+          signal: { sdp: offer },
+        });
+      });
+    });
+  }, [appointmentId]);
+
+  const logout = () => {
+    localStorage.removeItem("user");
+    window.location.href = "/login";
+  };
+
+  return (
+    <div>
+      <nav className="navbar">
+        <div className="logo">
+          <i className="fas fa-heartbeat logo-icon"></i>
+          <span>Healmind</span>
+        </div>
+        <div className="nav-actions">
+          <span className="user-name">Hi, {user.name}</span>
+          <button className="logout-btn" onClick={logout}>
+            <i className="fas fa-sign-out-alt" /> Logout
+          </button>
+        </div>
+      </nav>
+      <div className="call-container">
+        <h2>Audio Call - Appointment #{appointmentId}</h2>
+        <div className="audio-interface">
+          <audio ref={localAudio} autoPlay muted />
+          <audio ref={remoteAudio} autoPlay />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AudioCall;
